@@ -20,12 +20,13 @@ export async function POST(req: NextRequest) {
     if (action === "update_margin_config") {
       const config = body.marginConfig as MarginConfig;
       state.marginConfig = {
-        cogsPerPiece: Number(config.cogsPerPiece) || 0,
+        cogsPerPiece: Number(config.cogsPerPiece) || 170,
         shippingForwardSingle: Number(config.shippingForwardSingle) || 75,
         shippingForwardCombo: Number(config.shippingForwardCombo) || 85,
         shippingGstRate: Number(config.shippingGstRate) || 18,
-        packagingCost: Number(config.packagingCost) || 8,
-        rtoRatePercent: Number(config.rtoRatePercent) || 20,
+        packagingCost: Number(config.packagingCost) || 10,
+        localHandlingCost: Number(config.localHandlingCost) || 5,
+        rtoRatePercent: Number(config.rtoRatePercent) || 25,
       };
       await saveState(state);
       return NextResponse.json(state);

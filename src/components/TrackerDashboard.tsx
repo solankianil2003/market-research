@@ -32,17 +32,22 @@ function computeEconomics(
     qty > 1 ? config.shippingForwardCombo : config.shippingForwardSingle;
   const shippingWithGst = baseShipping * (1 + config.shippingGstRate / 100);
   const packaging = config.packagingCost;
+  const localHandling = config.localHandlingCost ?? 5;
   const rtoBuffer =
-    (shippingWithGst + packaging) * (config.rtoRatePercent / 100);
+    (shippingWithGst + packaging + localHandling) *
+    (config.rtoRatePercent / 100);
   const cogsTotal = config.cogsPerPiece * qty;
-  const netPayoutBeforeCogs = price - shippingWithGst - packaging - rtoBuffer;
+  const breakEvenPrice =
+    cogsTotal + shippingWithGst + packaging + localHandling + rtoBuffer;
+  const netPayoutBeforeCogs =
+    price - shippingWithGst - packaging - localHandling - rtoBuffer;
   const estimatedNetProfit = netPayoutBeforeCogs - cogsTotal;
   const profitPerPiece = estimatedNetProfit / qty;
 
   let verdict: UnitEconomicsResult["verdict"] = "PROFITABLE";
-  if (profitPerPiece < 25) {
+  if (profitPerPiece < 30) {
     verdict = "PRICE-WAR TRAP";
-  } else if (profitPerPiece < 55) {
+  } else if (profitPerPiece < 65) {
     verdict = "LOW MARGIN";
   }
 
@@ -51,8 +56,10 @@ function computeEconomics(
     netQuantity: qty,
     shippingWithGst: Number(shippingWithGst.toFixed(2)),
     packaging,
+    localHandling,
     rtoBuffer: Number(rtoBuffer.toFixed(2)),
     cogsTotal,
+    breakEvenPrice: Number(breakEvenPrice.toFixed(2)),
     netPayoutBeforeCogs: Number(netPayoutBeforeCogs.toFixed(2)),
     estimatedNetProfit: Number(estimatedNetProfit.toFixed(2)),
     profitPerPiece: Number(profitPerPiece.toFixed(2)),
@@ -70,9 +77,9 @@ export default function TrackerDashboard({
   const [newKeyword, setNewKeyword] = useState("");
   const [newProductUrl, setNewProductUrl] = useState("");
   const [newProductTitle, setNewProductTitle] = useState("");
-  const [newProductPrice, setNewProductPrice] = useState("349");
+  const [newProductPrice, setNewProductPrice] = useState("389");
   const [newProductQty, setNewProductQty] = useState("1");
-  const [listingPrice, setListingPrice] = useState("349");
+  const [listingPrice, setListingPrice] = useState("389");
   const [historyFilterId, setHistoryFilterId] = useState("ALL");
   const [copiedListing, setCopiedListing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -406,14 +413,36 @@ ${description}`;
           <TrendingUp className="w-4 h-4 text-blue-600" />
           Your Unit Economics Settings (Used to Filter Profitable vs Price-War)
         </h2>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <label className="text-xs text-slate-600">
-            Product Cost / Pc (₹)
+            Ready Cost / Pc (₹)
             <input
               type="number"
               value={state.marginConfig.cogsPerPiece}
               onChange={(e) =>
                 handleMarginChange("cogsPerPiece", Number(e.target.value))
+              }
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-900"
+            />
+          </label>
+          <label className="text-xs text-slate-600">
+            Packaging + Label (₹)
+            <input
+              type="number"
+              value={state.marginConfig.packagingCost}
+              onChange={(e) =>
+                handleMarginChange("packagingCost", Number(e.target.value))
+              }
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-900"
+            />
+          </label>
+          <label className="text-xs text-slate-600">
+            Petrol / Handling (₹)
+            <input
+              type="number"
+              value={state.marginConfig.localHandlingCost ?? 5}
+              onChange={(e) =>
+                handleMarginChange("localHandlingCost", Number(e.target.value))
               }
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-900"
             />
@@ -447,18 +476,7 @@ ${description}`;
             />
           </label>
           <label className="text-xs text-slate-600">
-            Packaging Cost (₹)
-            <input
-              type="number"
-              value={state.marginConfig.packagingCost}
-              onChange={(e) =>
-                handleMarginChange("packagingCost", Number(e.target.value))
-              }
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-900"
-            />
-          </label>
-          <label className="text-xs text-slate-600">
-            RTO / Return Buffer (%)
+            RTO + Return Buffer (%)
             <input
               type="number"
               value={state.marginConfig.rtoRatePercent}
@@ -468,6 +486,20 @@ ${description}`;
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-900"
             />
           </label>
+        </div>
+        <div className="mt-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <strong>True Break-Even Selling Price (Single):</strong>{" "}
+          <span className="font-bold text-red-700">
+            ₹
+            {
+              computeEconomics(389, 1, state.marginConfig).breakEvenPrice
+            }
+          </span>{" "}
+          (includes ₹{state.marginConfig.cogsPerPiece} product + ₹
+          {state.marginConfig.packagingCost} polybag/label + ₹
+          {state.marginConfig.localHandlingCost ?? 5} petrol/handling +
+          shipping+18% GST + {state.marginConfig.rtoRatePercent}% RTO/return
+          buffer). Safe Profitable Target: <strong>₹379 &ndash; ₹416</strong>.
         </div>
       </section>
 

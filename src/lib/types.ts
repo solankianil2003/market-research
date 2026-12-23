@@ -31,6 +31,7 @@ export interface MarginConfig {
   shippingForwardCombo: number;
   shippingGstRate: number;
   packagingCost: number;
+  localHandlingCost: number;
   rtoRatePercent: number;
 }
 
@@ -74,8 +75,10 @@ export interface UnitEconomicsResult {
   netQuantity: number;
   shippingWithGst: number;
   packaging: number;
+  localHandling: number;
   rtoBuffer: number;
   cogsTotal: number;
+  breakEvenPrice: number;
   netPayoutBeforeCogs: number;
   estimatedNetProfit: number;
   profitPerPiece: number;

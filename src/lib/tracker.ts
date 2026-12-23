@@ -17,17 +17,22 @@ export function calculateUnitEconomics(
   const shippingWithGst =
     baseShipping * (1 + config.shippingGstRate / 100);
   const packaging = config.packagingCost;
+  const localHandling = config.localHandlingCost ?? 5;
   const rtoBuffer =
-    (shippingWithGst + packaging) * (config.rtoRatePercent / 100);
+    (shippingWithGst + packaging + localHandling) *
+    (config.rtoRatePercent / 100);
   const cogsTotal = config.cogsPerPiece * qty;
-  const netPayoutBeforeCogs = price - shippingWithGst - packaging - rtoBuffer;
+  const breakEvenPrice =
+    cogsTotal + shippingWithGst + packaging + localHandling + rtoBuffer;
+  const netPayoutBeforeCogs =
+    price - shippingWithGst - packaging - localHandling - rtoBuffer;
   const estimatedNetProfit = netPayoutBeforeCogs - cogsTotal;
   const profitPerPiece = estimatedNetProfit / qty;
 
   let verdict: UnitEconomicsResult["verdict"] = "PROFITABLE";
-  if (profitPerPiece < 25) {
+  if (profitPerPiece < 30) {
     verdict = "PRICE-WAR TRAP";
-  } else if (profitPerPiece < 55) {
+  } else if (profitPerPiece < 65) {
     verdict = "LOW MARGIN";
   }
 
@@ -36,8 +41,10 @@ export function calculateUnitEconomics(
     netQuantity: qty,
     shippingWithGst: Number(shippingWithGst.toFixed(2)),
     packaging,
+    localHandling,
     rtoBuffer: Number(rtoBuffer.toFixed(2)),
     cogsTotal,
+    breakEvenPrice: Number(breakEvenPrice.toFixed(2)),
     netPayoutBeforeCogs: Number(netPayoutBeforeCogs.toFixed(2)),
     estimatedNetProfit: Number(estimatedNetProfit.toFixed(2)),
     profitPerPiece: Number(profitPerPiece.toFixed(2)),
