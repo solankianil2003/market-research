@@ -1044,6 +1044,81 @@ ${description}`;
         </div>
       </section>
 
+      {/* Seller-Wise Customer Review & Quality Intelligence */}
+      <section className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <div>
+          <h2 className="text-base font-bold flex items-center gap-2 text-slate-900">
+            <CheckCircle2 className="w-4 h-4 text-blue-600" />
+            Track Pant Shop Review &amp; Quality Intelligence (4★–5★ vs 1★–2★)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Dedicated Men&apos;s Track Pant / Baggy Pant sellers ke real
+            customer reviews &mdash; taaki aapko future ke liye pehle se pata
+            ho kya achha rakhna hai aur kin mistakes se 1★ returns aate hain.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {(state.sellerReviews || []).map((sr) => (
+            <div
+              key={sr.productId}
+              className="border border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between space-y-3"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-slate-900">
+                    {sr.seller}
+                  </span>
+                  <span className="text-xs font-bold bg-slate-200 text-slate-800 px-2 py-0.5 rounded">
+                    ₹{sr.price} &bull; {sr.rating}★ ({sr.ratingCount})
+                  </span>
+                </div>
+
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-xs">
+                  <div className="font-bold text-emerald-900 mb-1">
+                    Customers Love (4★–5★):
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-emerald-800">
+                    {sr.goodHighlights.map((g, idx) => (
+                      <li key={idx}>{g}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs">
+                  <div className="font-bold text-red-900 mb-1">
+                    Real Complaints (1★–2★ / Issues):
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-red-800">
+                    {sr.badComplaints.map((b, idx) => (
+                      <li key={idx}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 text-xs text-blue-900">
+                <strong>NestStylein Rule:</strong> {sr.nestStyleinAction}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-slate-900 text-slate-100 rounded-xl p-4 text-xs">
+          <div className="font-bold text-amber-400 uppercase mb-1.5">
+            Pre-Dispatch Quality Checklist (4.2★+ Reviews Ke Liye):
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div>1. White fabric opacity daylight me check karein (see-through na ho).</div>
+            <div>2. Dono legs ki length barabar check karein (uneven leg complaint avoid).</div>
+            <div>3. Crotch &amp; pocket stitching check karein (1-use hole complaint avoid).</div>
+            <div>4. Exact inch chart + &ldquo;Baggy fit&rdquo; note daalein (sizing returns kam).</div>
+            <div>5. Polyester lightweight knit honest likhein (no cotton false claim).</div>
+            <div>6. Dispatch se pehle size tag &amp; damage QC zaroor karein.</div>
+          </div>
+        </div>
+      </section>
+
       {/* Automated Run History */}
       <section className="bg-white rounded-xl border border-slate-200 p-5">
         <h2 className="text-base font-bold flex items-center gap-2 mb-3">

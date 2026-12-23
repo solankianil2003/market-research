@@ -144,14 +144,24 @@ async function crawlSearchKeywords() {
                 : 0;
 
               if (price > 0) {
-                items.push({
-                  id,
-                  url: href.split("?")[0],
-                  title,
-                  price,
-                  rating,
-                  ratingCount,
-                });
+                const isWomensOrUnrelated =
+                  /\b(women|womens|woman|girl|girls|ladies|kurti|palazzo|legging|leggings|saree|lehenga|frock|gown)\b/i.test(
+                    title
+                  );
+                const isTrackOrBaggy =
+                  /\b(track\s*pant|trackpant|baggy|lower|jogger|trouser|sweatpant|wide\s*leg|loose\s*fit|straight\s*fit)\b/i.test(
+                    title
+                  );
+                if (!isWomensOrUnrelated && isTrackOrBaggy) {
+                  items.push({
+                    id,
+                    url: href.split("?")[0],
+                    title,
+                    price,
+                    rating,
+                    ratingCount,
+                  });
+                }
               }
             }
             return { blocked: false, items };

@@ -61,9 +61,22 @@ export interface SnapshotRecord {
   fetchStatus: "seeded" | "live" | "blocked";
 }
 
+export interface SellerReviewProfile {
+  productId: string;
+  seller: string;
+  price: number;
+  rating: number;
+  ratingCount: number;
+  reviewCount: number;
+  goodHighlights: string[];
+  badComplaints: string[];
+  nestStyleinAction: string;
+}
+
 export interface TrackerState {
   products: TrackedProduct[];
   keywords: KeywordInsight[];
+  sellerReviews?: SellerReviewProfile[];
   marginConfig: MarginConfig;
   logs: RunLog[];
   historyRecords: SnapshotRecord[];

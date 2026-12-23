@@ -2,8 +2,8 @@
 title Meesho Local Hourly Market Watcher
 cd /d "%~dp0"
 
-echo [1/3] Starting Local Dashboard Server (http://localhost:3000)...
-start "Meesho Tracker Server" cmd /k "cd /d "%~dp0" && npm run dev"
+echo [1/3] Cleaning stale cache & Starting Local Dashboard Server (http://localhost:3000)...
+start "Meesho Tracker Server" cmd /k "cd /d "%~dp0" && if exist .next rmdir /s /q .next && npm run dev"
 
 echo [2/3] Waiting 5 seconds for server to start...
 timeout /t 5 /nobreak >nul

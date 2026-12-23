@@ -272,6 +272,63 @@ export const INITIAL_STATE: TrackerState = {
       summary: "Seeded from verified live Meesho browser audit (Dec 2026).",
     },
   ],
+  sellerReviews: [
+    {
+      productId: "9ejrz4",
+      seller: "Pricha Enterprises",
+      price: 328,
+      rating: 4.1,
+      ratingCount: 5093,
+      reviewCount: 2488,
+      goodHighlights: [
+        "Super soft, comfortable fabric & 'full aesthetic baggy vibes'",
+        "Value for money at ₹328; great fitting for first-time baggy buyers",
+      ],
+      badComplaints: [
+        "Got a hole in just 1 use (weak seam/crotch stitching)",
+        "Uneven leg length (right leg shorter than left)",
+        "Fabric feels too thin; short for 6 ft+ tall buyers; damaged/wrong piece sent",
+      ],
+      nestStyleinAction:
+        "Inspect leg-length symmetry & crotch/pocket double-stitching before dispatch; never send unchecked returns.",
+    },
+    {
+      productId: "fdk1ik",
+      seller: "NFT Fashion",
+      price: 596,
+      rating: 4.2,
+      ratingCount: 620,
+      reviewCount: 323,
+      goodHighlights: [
+        "Comfortable fitting & 3-pocket utility appreciated",
+        "Strong perceived value in Pack of 2 (₹596)",
+      ],
+      badComplaints: [
+        "Stitching quality needs improvement",
+        "Fabric is not dense (too thin for winter without innerwear)",
+        "Length feels slightly long for shorter height buyers",
+      ],
+      nestStyleinAction:
+        "State fabric season clearly (All-Season / Summer Breathable) & list exact 37–40 in Length in inches.",
+    },
+    {
+      productId: "hyf46s",
+      seller: "YuvaIN (Same Physical Product)",
+      price: 344,
+      rating: 4.1,
+      ratingCount: 40,
+      reviewCount: 21,
+      goodHighlights: [
+        "Clean modern white look & overall buyer happiness ('Loved the item')",
+      ],
+      badComplaints: [
+        "1★/2★ 'Boro onek' (too big/loose) & 'Bad fitness' — buyers confused by baggy sizing",
+        "Warning: 'Material is different & not for long time wear' (lightweight polyester expectation mismatch)",
+      ],
+      nestStyleinAction:
+        "Add exact Waist/Length/Hip inches + 'Relaxed Baggy Fit: order 1 size down if you prefer regular fit' + clearly write 'Lightweight Polyester Sportswear Knit'.",
+    },
+  ],
   historyRecords: [
     {
       id: "seed-hyf46s",
