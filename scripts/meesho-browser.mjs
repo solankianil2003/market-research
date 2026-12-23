@@ -3,6 +3,7 @@ import path from "path";
 import puppeteer from "puppeteer-core";
 
 const TRACKER_URL = process.env.TRACKER_URL || "http://localhost:3000";
+const MAX_PRODUCTS = Number(process.env.MAX_PRODUCTS || 100);
 const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile");
 
 function findBrowserExecutable() {
@@ -27,9 +28,18 @@ async function launchDedicatedBrowser() {
     executablePath,
     userDataDir: PROFILE_DIR,
     headless: false,
-    defaultViewport: { width: 1280, height: 850 },
+    defaultViewport: { width: 1366, height: 900 },
     args: ["--no-sandbox", "--disable-blink-features=AutomationControlled"],
   });
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
 async function runLoginMode() {
@@ -45,81 +55,144 @@ async function runLoginMode() {
   console.log("Login session saved to .chrome-profile!");
 }
 
-async function scanOnce() {
-  console.log(`[${new Date().toLocaleTimeString()}] Fetching tracker state from ${TRACKER_URL}...`);
+async function crawlSearchKeywords() {
+  console.log(
+    `[${new Date().toLocaleTimeString()}] Fetching niche keywords from ${TRACKER_URL}...`
+  );
   const stateRes = await fetch(`${TRACKER_URL}/api/state`);
   if (!stateRes.ok) {
-    throw new Error(`Failed to reach ${TRACKER_URL}/api/state (${stateRes.status})`);
+    throw new Error(
+      `Failed to reach ${TRACKER_URL}/api/state (${stateRes.status})`
+    );
   }
   const state = await stateRes.json();
-  const products = state.products || [];
-  if (products.length === 0) {
-    console.log("No products to scan.");
+  const keywords = shuffleArray(
+    (state.keywords || []).map((k) => k.keyword)
+  );
+
+  if (keywords.length === 0) {
+    console.log("No keywords found.");
     return;
   }
 
+  const discoveredMap = new Map();
   const browser = await launchDedicatedBrowser();
+
   try {
     const page = await browser.newPage();
-    for (const prod of products) {
+
+    for (const kw of keywords) {
+      if (discoveredMap.size >= MAX_PRODUCTS) break;
+      const searchUrl = `https://www.meesho.com/search?q=${encodeURIComponent(
+        kw
+      )}`;
+      console.log(`\nSearching keyword: "${kw}" ...`);
+
       try {
-        console.log(`Scanning ${prod.id} (${prod.seller})...`);
-        await page.goto(prod.url, {
+        await page.goto(searchUrl, {
           waitUntil: "domcontentloaded",
           timeout: 30000,
         });
         await new Promise((r) => setTimeout(r, 3000));
 
-        const data = await page.evaluate(() => {
-          const text = document.body.innerText || "";
-          const hasCaptcha =
-            /verify you are human|captcha|access denied/i.test(text) &&
-            text.length < 1500;
-          if (hasCaptcha) return { blocked: true };
-
-          const h1 = document.querySelector("h1");
-          const title = h1 ? h1.innerText.trim() : "";
-          const pMatch = text.match(/₹\s*([0-9,]+)/);
-          const rMatch = text.match(/([0-9]\.[0-9])\s*(?:★|\n)/);
-          const rcMatch = text.match(/([0-9,]+)\s*Ratings/i);
-          const rvMatch = text.match(/([0-9,]+)\s*Reviews/i);
-          return {
-            blocked: false,
-            title,
-            price: pMatch ? Number(pMatch[1].replace(/,/g, "")) : 0,
-            rating: rMatch ? Number(rMatch[1]) : 0,
-            ratingCount: rcMatch ? Number(rcMatch[1].replace(/,/g, "")) : 0,
-            reviewCount: rvMatch ? Number(rvMatch[1].replace(/,/g, "")) : 0,
-          };
-        });
-
-        if (data.blocked) {
-          console.warn(`Blocked/CAPTCHA on ${prod.id} — stopping scan.`);
-          break;
-        }
-
-        if (data.price > 0) {
-          const syncRes = await fetch(`${TRACKER_URL}/api/sync`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              id: prod.id,
-              url: prod.url,
-              title: data.title || prod.title,
-              price: data.price,
-              rating: data.rating || prod.rating,
-              ratingCount: data.ratingCount || prod.ratingCount,
-              reviewCount: data.reviewCount || prod.reviewCount,
-            }),
+        // Scroll multiple times to load deeper pages/cards dynamically
+        for (let scrollStep = 0; scrollStep < 5; scrollStep++) {
+          if (discoveredMap.size >= MAX_PRODUCTS) break;
+          await page.evaluate(() => {
+            window.scrollBy(0, window.innerHeight * 1.6);
           });
-          if (syncRes.ok) {
-            console.log(
-              `  -> Synced ${prod.id}: ₹${data.price}, ${data.rating}★ (${data.ratingCount})`
+          await new Promise((r) => setTimeout(r, 1500));
+
+          const cards = await page.evaluate(() => {
+            const text = document.body.innerText || "";
+            if (
+              /verify you are human|captcha|access denied/i.test(text) &&
+              text.length < 1500
+            ) {
+              return { blocked: true, items: [] };
+            }
+            const links = Array.from(
+              document.querySelectorAll('a[href*="/p/"]')
             );
+            const items = [];
+            for (const a of links) {
+              const href = a.href || "";
+              const m = href.match(/\/p\/([a-z0-9]+)/i);
+              if (!m) continue;
+              const id = m[1];
+              const cardText = (a.innerText || "").trim();
+              if (!cardText) continue;
+
+              const lines = cardText
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean);
+              const title = lines[0] || `Meesho Listing ${id}`;
+              const pMatch = cardText.match(/₹\s*([0-9,]+)/);
+              const price = pMatch
+                ? Number(pMatch[1].replace(/,/g, ""))
+                : 0;
+              const rMatch = cardText.match(/([0-9]\.[0-9])/);
+              const rating = rMatch ? Number(rMatch[1]) : 0;
+              const rcMatch = cardText.match(/\(([0-9,]+)\)/);
+              const ratingCount = rcMatch
+                ? Number(rcMatch[1].replace(/,/g, ""))
+                : 0;
+
+              if (price > 0) {
+                items.push({
+                  id,
+                  url: href.split("?")[0],
+                  title,
+                  price,
+                  rating,
+                  ratingCount,
+                });
+              }
+            }
+            return { blocked: false, items };
+          });
+
+          if (cards.blocked) {
+            console.warn(`CAPTCHA/block detected on "${kw}" — stopping.`);
+            return;
           }
+
+          for (const item of cards.items) {
+            if (discoveredMap.size >= MAX_PRODUCTS) break;
+            if (!discoveredMap.has(item.id)) {
+              discoveredMap.set(item.id, {
+                ...item,
+                seller: `Search: ${kw}`,
+              });
+            }
+          }
+          console.log(
+            `  -> Collected ${discoveredMap.size}/${MAX_PRODUCTS} unique listings so far...`
+          );
         }
       } catch (err) {
-        console.warn(`  -> Skipped ${prod.id}:`, err.message);
+        console.warn(`  -> Skipped keyword "${kw}":`, err.message);
+      }
+    }
+
+    const allDiscovered = Array.from(discoveredMap.values());
+    if (allDiscovered.length > 0) {
+      console.log(
+        `\nSyncing ${allDiscovered.length} live discovered products to ${TRACKER_URL}/api/sync...`
+      );
+      const syncRes = await fetch(`${TRACKER_URL}/api/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ products: allDiscovered }),
+      });
+      const syncData = await syncRes.json();
+      if (syncRes.ok) {
+        console.log(
+          `Successfully synced ${syncData.syncedCount} live listings!`
+        );
+      } else {
+        console.error("Sync failed:", syncData.error);
       }
     }
   } finally {
@@ -137,16 +210,16 @@ if (args.includes("--login")) {
   const intervalMs = 60 * 60 * 1000;
   const loop = async () => {
     try {
-      await scanOnce();
+      await crawlSearchKeywords();
     } catch (e) {
-      console.error("Scan error:", e.message);
+      console.error("Crawl error:", e.message);
     }
-    console.log("Waiting 60 minutes until next scan...");
+    console.log("Waiting 60 minutes until next randomized market crawl...");
     setTimeout(loop, intervalMs);
   };
   loop();
 } else {
-  scanOnce().catch((e) => {
+  crawlSearchKeywords().catch((e) => {
     console.error(e);
     process.exit(1);
   });

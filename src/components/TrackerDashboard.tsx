@@ -80,6 +80,7 @@ export default function TrackerDashboard({
   const [newProductQty, setNewProductQty] = useState("1");
   const [listingPrice, setListingPrice] = useState("389");
   const [historyFilterId, setHistoryFilterId] = useState("ALL");
+  const [profitableOnly, setProfitableOnly] = useState(false);
   const [copiedListing, setCopiedListing] = useState(false);
   const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
   const [appOrigin, setAppOrigin] = useState("http://localhost:3000");
@@ -540,8 +541,17 @@ ${description}`;
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <h2 className="text-base font-bold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            Focused Competitor Watchlist &amp; Net Profit Monitor
+            Market Listings &amp; Net Profit Filter ({state.products.length} Total)
           </h2>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+            <input
+              type="checkbox"
+              checked={profitableOnly}
+              onChange={(e) => setProfitableOnly(e.target.checked)}
+              className="rounded text-emerald-600"
+            />
+            Show Profitable Only (Hide Price-War)
+          </label>
         </div>
 
         <form
@@ -600,7 +610,15 @@ ${description}`;
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {state.products.map((p) => {
+              {state.products
+                .filter((p) => {
+                  if (!profitableOnly) return true;
+                  return (
+                    computeEconomics(p.price, p.netQuantity, state.marginConfig)
+                      .verdict === "PROFITABLE"
+                  );
+                })
+                .map((p) => {
                 const econ = computeEconomics(
                   p.price,
                   p.netQuantity,
