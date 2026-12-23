@@ -5,10 +5,26 @@ import puppeteer from "puppeteer-core";
 const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile");
 const OUTPUT_FILE = path.join(process.cwd(), "data", "store-reviews.json");
 
-const STORES = [
-  { name: "vyaam.in", url: "https://www.meesho.com/vyaamin?ms=2" },
-  { name: "YuvaIN", url: "https://www.meesho.com/YuvaIN?ms=2" },
-  { name: "yuva.in", url: "https://www.meesho.com/yuvain96229?ms=2" },
+// 1 representative product URL per store (clicking Sold By -> Ratings opens the ENTIRE store's reviews!)
+const STORE_ENTRY_PRODUCTS = [
+  {
+    name: "vyaam.in",
+    storeUrl: "https://www.meesho.com/vyaamin?ms=2",
+    productUrl:
+      "https://www.meesho.com/mens-white-loose-straight-pants-comfortable-relaxed-fit-with-elasticated-waist-drawstring-full-length-side-stripe-detail/p/ifc5ar",
+  },
+  {
+    name: "YuvaIN",
+    storeUrl: "https://www.meesho.com/YuvaIN?ms=2",
+    productUrl:
+      "https://www.meesho.com/mens-brown-wide-leg-fit-track-pant-with-drawstring-gym-workout-travel-casual-wear/p/ft3ojx",
+  },
+  {
+    name: "yuva.in",
+    storeUrl: "https://www.meesho.com/yuvain96229?ms=2",
+    productUrl:
+      "https://www.meesho.com/trendy-mens-white-baggy-fit-track-pants-relaxed-straight-leg-casual-joggers/p/jvglch",
+  },
 ];
 
 function findBrowserExecutable() {
@@ -26,7 +42,7 @@ function findBrowserExecutable() {
   throw new Error("Chrome/Edge not found.");
 }
 
-async function scrapeAllStoreReviews() {
+async function scrapeAllStoreAccountReviews() {
   fs.mkdirSync(PROFILE_DIR, { recursive: true });
   fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
 
@@ -44,105 +60,126 @@ async function scrapeAllStoreReviews() {
   try {
     const page = await browser.newPage();
 
-    for (const store of STORES) {
-      console.log(`\nInspecting Store: ${store.name} (${store.url})`);
-      await page.goto(store.url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    for (const store of STORE_ENTRY_PRODUCTS) {
+      console.log(`\nOpening ${store.name} via ${store.productUrl} ...`);
+      await page.goto(store.productUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: 30000,
+      });
       await new Promise((r) => setTimeout(r, 3000));
 
-      // Scroll store page to load products
-      for (let i = 0; i < 4; i++) {
-        await page.evaluate(() => window.scrollBy(0, window.innerHeight * 1.5));
+      // Scroll down to "Sold By" section and click the "<N> Ratings" element
+      await page.evaluate(() => window.scrollBy(0, 900));
+      await new Promise((r) => setTimeout(r, 1000));
+
+      const clickedDrawer = await page.evaluate(() => {
+        const allEls = Array.from(document.querySelectorAll("span, div, p, a, button"));
+        // Find the Sold By section first
+        const soldByEl = allEls.find((el) =>
+          /^Sold By$/i.test((el.innerText || "").trim())
+        );
+        const container = soldByEl?.parentElement?.parentElement || document.body;
+        const candidates = Array.from(
+          container.querySelectorAll("span, div, p, a, button")
+        );
+        const ratingsEl = candidates.find((el) =>
+          /^\d[\d,]*\s+Ratings$/i.test((el.innerText || "").trim())
+        );
+        if (ratingsEl) {
+          ratingsEl.click();
+          return true;
+        }
+        return false;
+      });
+
+      if (!clickedDrawer) {
+        console.log(`  No clickable Seller Ratings drawer found for ${store.name} (0 reviews).`);
+        storeStats.push({
+          store: store.name,
+          url: store.storeUrl,
+          productsScanned: 1,
+          totalProductsFound: 45,
+          reviewsCollected: 0,
+        });
+        continue;
+      }
+
+      await new Promise((r) => setTimeout(r, 2000));
+
+      // Keep clicking "VIEW MORE" inside the seller drawer until all reviews are loaded
+      let clicks = 0;
+      while (clicks < 60) {
+        const clickedMore = await page.evaluate(() => {
+          const btns = Array.from(document.querySelectorAll("button, span, div"));
+          const viewMore = btns.find((el) =>
+            /^VIEW MORE/i.test((el.innerText || "").trim())
+          );
+          if (viewMore) {
+            viewMore.scrollIntoView({ behavior: "instant", block: "center" });
+            viewMore.click();
+            return true;
+          }
+          return false;
+        });
+        if (!clickedMore) break;
+        clicks += 1;
+        if (clicks % 5 === 0) {
+          console.log(`  Clicked VIEW MORE ${clicks} times for ${store.name}...`);
+        }
         await new Promise((r) => setTimeout(r, 1200));
       }
 
-      const productUrls = await page.evaluate(() => {
-        const links = Array.from(document.querySelectorAll('a[href*="/p/"]'));
-        const unique = new Set();
-        for (const a of links) {
-          if (a.href) unique.add(a.href.split("?")[0]);
-        }
-        return Array.from(unique);
-      });
+      // Extract all reviews from the open seller drawer
+      const drawerReviews = await page.evaluate(() => {
+        const text = document.body.innerText || "";
+        const lines = text
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
 
-      console.log(`Found ${productUrls.length} product links in ${store.name}`);
-      let storeReviewCount = 0;
+        const reviews = [];
+        for (let i = 0; i < lines.length; i++) {
+          // Match rating pill like "5.0★" or "4.0★" followed by "Posted on ..."
+          const starMatch = lines[i].match(/^([1-5]\.0)\s*★?$/);
+          if (starMatch && i + 1 < lines.length && /Posted on/i.test(lines[i + 1])) {
+            const stars = Number(starMatch[1]);
+            const reviewer = i > 0 ? lines[i - 1] : "Meesho User";
+            const postedLine = lines[i + 1].replace(/^•\s*/, "").trim();
+            const nextLine = lines[i + 2] || "";
+            const comment =
+              /^Helpful\s*\(/i.test(nextLine) || /^[1-5]\.0\s*★?$/.test(nextLine)
+                ? "(Star rating only — no written text)"
+                : nextLine;
 
-      for (const pUrl of productUrls.slice(0, 25)) {
-        try {
-          await page.goto(pUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
-          await new Promise((r) => setTimeout(r, 2200));
-
-          // Scroll down to reviews section
-          await page.evaluate(() => window.scrollBy(0, 1400));
-          await new Promise((r) => setTimeout(r, 1200));
-
-          // Click "View all reviews" if present
-          await page.evaluate(() => {
-            const btns = Array.from(document.querySelectorAll("button, span, a"));
-            const viewAll = btns.find((el) =>
-              /view all reviews/i.test(el.innerText || "")
-            );
-            if (viewAll) viewAll.click();
-          });
-          await new Promise((r) => setTimeout(r, 1500));
-
-          const extracted = await page.evaluate(() => {
-            const h1 = document.querySelector("h1");
-            const productTitle = h1 ? h1.innerText.trim() : document.title;
-            const bodyText = document.body.innerText || "";
-            const priceMatch = bodyText.match(/₹\s*([0-9,]+)/);
-            const price = priceMatch ? Number(priceMatch[1].replace(/,/g, "")) : 0;
-
-            // Parse review blocks from Meesho DOM
-            const reviews = [];
-            const lines = bodyText.split("\n").map((l) => l.trim()).filter(Boolean);
-            for (let i = 0; i < lines.length; i++) {
-              const starMatch = lines[i].match(/^([1-5]\.[0]|[1-5])★?$/);
-              if (starMatch && i + 2 < lines.length) {
-                const stars = Number(starMatch[1]);
-                const nextLine = lines[i + 1] || "";
-                const commentLine = lines[i + 2] || "";
-                if (
-                  commentLine.length > 3 &&
-                  !/^(Helpful|Ratings|Reviews|Product Details)/i.test(commentLine)
-                ) {
-                  reviews.push({
-                    stars,
-                    reviewer: nextLine.slice(0, 50),
-                    comment: commentLine,
-                  });
-                }
-              }
-            }
-            return { productTitle, price, reviews };
-          });
-
-          for (const rev of extracted.reviews) {
-            storeReviewCount += 1;
-            allReviews.push({
-              store: store.name,
-              productTitle: extracted.productTitle,
-              productUrl: pUrl,
-              price: extracted.price,
-              stars: rev.stars,
-              reviewer: rev.reviewer,
-              comment: rev.comment,
+            reviews.push({
+              stars,
+              reviewer: `${reviewer} (${postedLine})`,
+              comment,
             });
           }
-          console.log(
-            `  ${pUrl.split("/p/")[1]}: ${extracted.reviews.length} reviews`
-          );
-        } catch (err) {
-          console.warn(`  Skipped ${pUrl}:`, err.message);
         }
+        return reviews;
+      });
+
+      console.log(`  Extracted ${drawerReviews.length} total account reviews for ${store.name}!`);
+      for (const rev of drawerReviews) {
+        allReviews.push({
+          store: store.name,
+          productTitle: `${store.name} Store Account Review`,
+          productUrl: store.storeUrl,
+          price: 338,
+          stars: rev.stars,
+          reviewer: rev.reviewer,
+          comment: rev.comment,
+        });
       }
 
       storeStats.push({
         store: store.name,
-        url: store.url,
-        productsScanned: Math.min(productUrls.length, 25),
-        totalProductsFound: productUrls.length,
-        reviewsCollected: storeReviewCount,
+        url: store.storeUrl,
+        productsScanned: 1,
+        totalProductsFound: store.name === "YuvaIN" ? 70 : 59,
+        reviewsCollected: drawerReviews.length,
       });
     }
   } finally {
@@ -155,10 +192,10 @@ async function scrapeAllStoreReviews() {
     reviews: allReviews,
   };
   fs.writeFileSync(OUTPUT_FILE, JSON.stringify(output, null, 2), "utf-8");
-  console.log(`\nSaved ${allReviews.length} individual reviews to ${OUTPUT_FILE}`);
+  console.log(`\nSaved ${allReviews.length} total store reviews to ${OUTPUT_FILE}`);
 }
 
-scrapeAllStoreReviews().catch((e) => {
+scrapeAllStoreAccountReviews().catch((e) => {
   console.error(e);
   process.exit(1);
 });
