@@ -23,7 +23,6 @@ export const INITIAL_STATE: TrackerState = {
       rating: 4.1,
       ratingCount: 40,
       reviewCount: 21,
-      isReference: true,
       baselineRatingCount: 40,
       ratingDelta: 0,
       priceDelta: 0,

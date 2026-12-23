@@ -322,10 +322,10 @@ ${description}`;
       <header className="bg-slate-900 text-white rounded-2xl p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded mb-2">
-            Niche Focus: Men&apos;s Baggy &amp; Side-Stripe Track Pants (hyf46s)
+            NestStylein &bull; Men&apos;s Baggy &amp; Side-Stripe Track Pants Market
           </span>
           <h1 className="text-2xl font-bold">
-            Meesho Niche Keyword &amp; Profit Tracker
+            Meesho Full Market Research &amp; Profit Tracker
           </h1>
           <p className="text-sm text-slate-300 mt-1">
             Automated hourly cron-ready backend &bull; Last scan:{" "}
@@ -553,11 +553,6 @@ ${description}`;
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className="px-3 py-3 max-w-md">
                       <div className="flex items-center gap-1.5">
-                        {p.isReference && (
-                          <span className="text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-                            YOUR TARGET
-                          </span>
-                        )}
                         <span className="font-semibold text-slate-900 line-clamp-1">
                           {p.title}
                         </span>
@@ -664,6 +659,31 @@ ${description}`;
             <Plus className="w-4 h-4" /> Add Keyword
           </button>
         </form>
+
+        {/* Market-wide discovered long-tail keywords */}
+        {(() => {
+          const uniqueSuggestions = Array.from(
+            new Set(state.keywords.flatMap((k) => k.googleSuggestions))
+          ).slice(0, 18);
+          if (uniqueSuggestions.length === 0) return null;
+          return (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <div className="text-xs font-bold text-blue-900 uppercase mb-1.5">
+                Live Market-Wide Buyer Search Phrases (Google India)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {uniqueSuggestions.map((s) => (
+                  <span
+                    key={s}
+                    className="text-xs bg-white border border-blue-200 text-blue-900 rounded-md px-2 py-0.5 font-medium"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {state.keywords.map((kw) => (
