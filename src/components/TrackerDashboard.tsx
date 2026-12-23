@@ -60,9 +60,12 @@ function computeEconomics(
   };
 }
 
-export default function TrackerDashboard() {
-  const [state, setState] = useState<TrackerState | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function TrackerDashboard({
+  initialState,
+}: {
+  initialState: TrackerState;
+}) {
+  const [state, setState] = useState<TrackerState>(initialState);
   const [scanning, setScanning] = useState(false);
   const [newKeyword, setNewKeyword] = useState("");
   const [newProductUrl, setNewProductUrl] = useState("");
@@ -80,9 +83,7 @@ export default function TrackerDashboard() {
       const data = (await res.json()) as TrackerState;
       setState(data);
     } catch {
-      setErrorMsg("Failed to load tracker state.");
-    } finally {
-      setLoading(false);
+      setErrorMsg("Failed to refresh tracker state.");
     }
   }
 
@@ -307,14 +308,6 @@ ${description}`;
     if (historyFilterId === "ALL") return records.slice(0, 40);
     return records.filter((r) => r.productId === historyFilterId).slice(0, 40);
   }, [state, historyFilterId]);
-
-  if (loading || !state) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-slate-600">
-        Loading Meesho Baggy Track Pant Tracker...
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
