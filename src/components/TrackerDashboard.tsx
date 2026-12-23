@@ -400,6 +400,13 @@ ${description}`;
           >
             Market Reviews &rarr;
           </Link>
+          <Link
+            href="/report"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white"
+          >
+            <FileText className="w-4 h-4" />
+            Daily PDF
+          </Link>
           <button
             onClick={handleExportCsv}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium border border-slate-700"
