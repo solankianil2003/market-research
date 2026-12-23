@@ -394,6 +394,12 @@ ${description}`;
           >
             3-Store Reviews &rarr;
           </Link>
+          <Link
+            href="/competitor-reviews"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-sm font-semibold text-slate-950"
+          >
+            Market Reviews &rarr;
+          </Link>
           <button
             onClick={handleExportCsv}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium border border-slate-700"
