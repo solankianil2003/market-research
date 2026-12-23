@@ -1,0 +1,17 @@
+@echo off
+title Meesho Local Hourly Market Watcher
+cd /d "%~dp0"
+
+echo [1/3] Starting Local Dashboard Server (http://localhost:3000)...
+start "Meesho Tracker Server" cmd /k "cd /d "%~dp0" && npm run dev"
+
+echo [2/3] Waiting 5 seconds for server to start...
+timeout /t 5 /nobreak >nul
+start http://localhost:3000
+
+echo [3/3] Starting Hourly Meesho Market Crawler (150 listings every 60 min)...
+echo Keep this window open while PC is ON. Close it anytime to stop.
+set TRACKER_URL=http://localhost:3000
+set MAX_PRODUCTS=150
+node scripts/meesho-browser.mjs --watch
+pause

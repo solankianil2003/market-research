@@ -73,6 +73,8 @@ export default function TrackerDashboard({
 }) {
   const [state, setState] = useState<TrackerState>(initialState);
   const [scanning, setScanning] = useState(false);
+  const [meeshoScanning, setMeeshoScanning] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [newKeyword, setNewKeyword] = useState("");
   const [newProductUrl, setNewProductUrl] = useState("");
   const [newProductTitle, setNewProductTitle] = useState("");
@@ -106,14 +108,47 @@ export default function TrackerDashboard({
   async function handleRunScan() {
     setScanning(true);
     setErrorMsg(null);
+    setStatusMsg(null);
     try {
       const res = await fetch("/api/cron/track", { method: "POST" });
       const data = (await res.json()) as TrackerState;
       setState(data);
+      if (data.logs && data.logs[0]) {
+        setStatusMsg(data.logs[0].summary);
+      }
     } catch {
-      setErrorMsg("Scan failed. Check network or server logs.");
+      setErrorMsg("Keyword scan failed. Check network or server logs.");
     } finally {
       setScanning(false);
+    }
+  }
+
+  async function handleRunMeeshoChromeScan() {
+    setMeeshoScanning(true);
+    setErrorMsg(null);
+    setStatusMsg(
+      "Opening Chrome window to scan live Meesho listings... Please wait 30-60 seconds."
+    );
+    try {
+      const res = await fetch("/api/local-scan", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Meesho Chrome scan failed.");
+        setStatusMsg(null);
+        return;
+      }
+      if (data.state) {
+        setState(data.state as TrackerState);
+      }
+      setStatusMsg(
+        data.state?.logs?.[0]?.summary ||
+          "Live Meesho Chrome scan completed!"
+      );
+    } catch {
+      setErrorMsg("Meesho Chrome scan failed. Check terminal logs.");
+      setStatusMsg(null);
+    } finally {
+      setMeeshoScanning(false);
     }
   }
 
@@ -359,11 +394,21 @@ ${description}`;
           </button>
           <button
             onClick={handleRunScan}
-            disabled={scanning}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-sm font-semibold"
+            disabled={scanning || meeshoScanning}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-sm font-medium border border-slate-700"
           >
             <RefreshCw className={`w-4 h-4 ${scanning ? "animate-spin" : ""}`} />
-            {scanning ? "Scanning Live..." : "Run Scan Now"}
+            {scanning ? "Scanning Keywords..." : "Scan Keywords"}
+          </button>
+          <button
+            onClick={handleRunMeeshoChromeScan}
+            disabled={meeshoScanning || scanning}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-sm font-semibold"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${meeshoScanning ? "animate-spin" : ""}`}
+            />
+            {meeshoScanning ? "Scanning Meesho..." : "Scan Meesho (Chrome)"}
           </button>
         </div>
       </header>
@@ -401,6 +446,12 @@ ${description}`;
           </div>
         </div>
       </div>
+
+      {statusMsg && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm rounded-xl p-3 font-medium">
+          {statusMsg}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-xl p-3">
