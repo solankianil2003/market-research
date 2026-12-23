@@ -120,7 +120,7 @@ export async function fetchMeeshoProductLive(product: TrackedProduct): Promise<{
     if (!res.ok) {
       return {
         status: "blocked",
-        updated: { ...product, lastChecked: now, fetchStatus: "blocked" },
+        updated: { ...product, lastChecked: now },
       };
     }
 
@@ -132,7 +132,7 @@ export async function fetchMeeshoProductLive(product: TrackedProduct): Promise<{
     if (!nextDataMatch) {
       return {
         status: "blocked",
-        updated: { ...product, lastChecked: now, fetchStatus: "blocked" },
+        updated: { ...product, lastChecked: now },
       };
     }
 
@@ -177,7 +177,7 @@ export async function fetchMeeshoProductLive(product: TrackedProduct): Promise<{
   } catch {
     return {
       status: "blocked",
-      updated: { ...product, lastChecked: now, fetchStatus: "blocked" },
+      updated: { ...product, lastChecked: now },
     };
   }
 }
@@ -219,7 +219,10 @@ export async function runFullTrackerScan(
     })
   );
 
-  const summary = `Checked ${updatedProducts.length} products (${liveSuccessCount} live, ${blockedCount} bot-blocked) and ${updatedKeywords.length} niche keywords via Google Suggest India.`;
+  const summary =
+    liveSuccessCount > 0
+      ? `Updated ${liveSuccessCount} live Meesho products and ${updatedKeywords.length} Google India keywords.`
+      : `Updated ${updatedKeywords.length} Google India keywords live. (Meesho server fetch returned 403 — use 1-Click Chrome Sync for live product updates.)`;
 
   const newLogs = [
     {
@@ -248,28 +251,31 @@ export async function runFullTrackerScan(
     timeZone: "Asia/Kolkata",
   });
 
-  const newSnapshots = updatedProducts.map((p) => {
-    const econ = calculateUnitEconomics(
-      p.price,
-      p.netQuantity,
-      state.marginConfig
-    );
-    return {
-      id: `${now}-${p.id}`,
-      timestamp: now,
-      dateStr,
-      timeStr,
-      productId: p.id,
-      seller: p.seller,
-      price: p.price,
-      rating: p.rating,
-      ratingCount: p.ratingCount,
-      ratingDelta: p.ratingDelta,
-      estNetProfit: econ.estimatedNetProfit,
-      verdict: econ.verdict,
-      fetchStatus: p.fetchStatus,
-    };
-  });
+  const newSnapshots = productResults
+    .filter((r) => r.status === "live")
+    .map((r) => {
+      const p = r.updated;
+      const econ = calculateUnitEconomics(
+        p.price,
+        p.netQuantity,
+        state.marginConfig
+      );
+      return {
+        id: `${now}-${p.id}`,
+        timestamp: now,
+        dateStr,
+        timeStr,
+        productId: p.id,
+        seller: p.seller,
+        price: p.price,
+        rating: p.rating,
+        ratingCount: p.ratingCount,
+        ratingDelta: p.ratingDelta,
+        estNetProfit: econ.estimatedNetProfit,
+        verdict: econ.verdict,
+        fetchStatus: p.fetchStatus,
+      };
+    });
 
   const existingHistory = Array.isArray(state.historyRecords)
     ? state.historyRecords
