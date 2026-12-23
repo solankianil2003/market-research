@@ -188,19 +188,7 @@ export async function runFullTrackerScan(
 ): Promise<TrackerState> {
   const now = new Date().toISOString();
 
-  // 1. Check all tracked products
-  const productResults = await Promise.all(
-    state.products.map((p) => fetchMeeshoProductLive(p))
-  );
-  const updatedProducts = productResults.map((r) => r.updated);
-  const liveSuccessCount = productResults.filter(
-    (r) => r.status === "live"
-  ).length;
-  const blockedCount = productResults.filter(
-    (r) => r.status === "blocked"
-  ).length;
-
-  // 2. Check all customer-mindset keywords via Google Suggest India + competitor title usage
+  // Check all customer-mindset keywords via Google Suggest India + competitor title usage
   const updatedKeywords: KeywordInsight[] = await Promise.all(
     state.keywords.map(async (kw) => {
       const suggestions = await fetchGoogleSuggestIndia(kw.keyword);
@@ -212,81 +200,32 @@ export async function runFullTrackerScan(
           suggestions.length > 0 ? suggestions.length : kw.suggestionCount,
         competitorTitleMatches: countKeywordMatchesInTitles(
           kw.keyword,
-          updatedProducts
+          state.products
         ),
         lastChecked: now,
       };
     })
   );
 
-  const summary =
-    liveSuccessCount > 0
-      ? `Updated ${liveSuccessCount} live Meesho products and ${updatedKeywords.length} Google India keywords.`
-      : `Updated ${updatedKeywords.length} Google India keywords live. (Meesho server fetch returned 403 — use 1-Click Chrome Sync for live product updates.)`;
+  const summary = `Updated ${updatedKeywords.length} Google India keywords live and matched against ${state.products.length} tracked listings.`;
 
   const newLogs = [
     {
       timestamp: now,
       trigger,
-      productsChecked: updatedProducts.length,
-      liveSuccessCount,
-      blockedCount,
+      productsChecked: state.products.length,
+      liveSuccessCount: 0,
+      blockedCount: 0,
       keywordsChecked: updatedKeywords.length,
       summary,
     },
     ...state.logs,
   ].slice(0, 50);
 
-  const d = new Date(now);
-  const dateStr = d.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
-  const timeStr = d.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
-
-  const newSnapshots = productResults
-    .filter((r) => r.status === "live")
-    .map((r) => {
-      const p = r.updated;
-      const econ = calculateUnitEconomics(
-        p.price,
-        p.netQuantity,
-        state.marginConfig
-      );
-      return {
-        id: `${now}-${p.id}`,
-        timestamp: now,
-        dateStr,
-        timeStr,
-        productId: p.id,
-        seller: p.seller,
-        price: p.price,
-        rating: p.rating,
-        ratingCount: p.ratingCount,
-        ratingDelta: p.ratingDelta,
-        estNetProfit: econ.estimatedNetProfit,
-        verdict: econ.verdict,
-        fetchStatus: p.fetchStatus,
-      };
-    });
-
-  const existingHistory = Array.isArray(state.historyRecords)
-    ? state.historyRecords
-    : [];
-
   return {
     ...state,
-    products: updatedProducts,
     keywords: updatedKeywords,
     logs: newLogs,
-    historyRecords: [...newSnapshots, ...existingHistory].slice(0, 200),
     lastRunAt: now,
   };
 }
