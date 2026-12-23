@@ -146,7 +146,7 @@ async function scrapeViaReviewSummaryApi() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 supplier_id: supplierId,
-                limit: 1000,
+                limit: 50,
                 type: "all",
                 cursor,
               }),
