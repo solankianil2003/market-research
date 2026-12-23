@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -387,6 +388,12 @@ ${description}`;
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <Link
+            href="/store-reviews"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white"
+          >
+            3-Store Reviews &rarr;
+          </Link>
           <button
             onClick={handleExportCsv}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-medium border border-slate-700"
