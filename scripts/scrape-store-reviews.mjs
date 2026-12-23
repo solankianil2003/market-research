@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import puppeteer from "puppeteer-core";
 
-const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile");
+const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile-reviews");
 const OUTPUT_FILE = path.join(process.cwd(), "data", "store-reviews.json");
 
 const STORE_ENTRY_PRODUCTS = [

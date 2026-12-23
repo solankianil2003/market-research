@@ -26,6 +26,7 @@ yarn-error.log*
 # local runtime data & browser profile
 /data/
 /.chrome-profile/
+/.chrome-profile-reviews/
 
 # vercel
 .vercel
