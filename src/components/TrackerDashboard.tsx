@@ -380,7 +380,9 @@ ${description}`;
           <p className="text-sm text-slate-300 mt-1">
             Automated hourly cron-ready backend &bull; Last scan:{" "}
             {state.lastRunAt
-              ? new Date(state.lastRunAt).toLocaleString("en-IN")
+              ? new Date(state.lastRunAt).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })
               : "Never"}
           </p>
         </div>
