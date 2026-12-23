@@ -10,6 +10,7 @@
     "browser:login": "node scripts/meesho-browser.mjs --login",
     "browser:scan": "node scripts/meesho-browser.mjs --scan",
     "browser:watch": "node scripts/meesho-browser.mjs --watch",
+    "stores:reviews": "node scripts/scrape-store-reviews.mjs",
     "vercel:scan": "node -e \"process.env.TRACKER_URL='https://market-research-xi-two.vercel.app'; process.env.MAX_PRODUCTS='150'; import('./scripts/meesho-browser.mjs')\"",
     "vercel:watch": "node -e \"process.env.TRACKER_URL='https://market-research-xi-two.vercel.app'; process.env.MAX_PRODUCTS='150'; process.argv.push('--watch'); import('./scripts/meesho-browser.mjs')\""
   },

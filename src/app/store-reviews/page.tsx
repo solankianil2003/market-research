@@ -1,311 +1,266 @@
+"use client";
+
 import Link from "next/link";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  CheckCircle2,
   ExternalLink,
+  RefreshCw,
   ShieldAlert,
   Store,
-  ThumbsDown,
-  ThumbsUp,
 } from "lucide-react";
 
-interface StoreProductReview {
-  title: string;
+interface IndividualReview {
+  store: string;
+  productTitle: string;
+  productUrl: string;
   price: number;
-  rating: string;
-  counts: string;
-  url: string;
-  positive: string[];
-  negative: string[];
+  stars: number;
+  reviewer: string;
+  comment: string;
 }
 
-interface StoreAudit {
-  name: string;
+interface StoreStat {
+  store: string;
   url: string;
-  storeRating: string;
-  totalRatings: string;
-  followers: string;
-  totalProducts: string;
-  statusNote: string;
-  listings: StoreProductReview[];
+  productsScanned: number;
+  totalProductsFound: number;
+  reviewsCollected: number;
 }
 
-const STORE_AUDITS: StoreAudit[] = [
-  {
-    name: "vyaam.in",
-    url: "https://www.meesho.com/vyaamin?ms=2",
-    storeRating: "3.8★",
-    totalRatings: "286 Ratings",
-    followers: "6 Followers",
-    totalProducts: "59 Products",
-    statusNote: "Zero 1★/2★ ratings on top baggy listings; clean white aesthetic praised.",
-    listings: [
-      {
-        title:
-          "Men's White Loose Straight Pants | Comfortable Relaxed Fit with Elasticated Waist & Drawstring | Full-Length Side Stripe Detail",
-        price: 330,
-        rating: "4.0★",
-        counts: "13 Ratings, 4 Reviews (5★: 5, 4★: 3, 3★: 5, 2★: 0, 1★: 0)",
-        url: "https://www.meesho.com/mens-white-loose-straight-pants-comfortable-relaxed-fit-with-elasticated-waist-drawstring-full-length-side-stripe-detail/p/ifc5ar?ms=2",
-        positive: [
-          '5.0★ (Khushi Khan): "Bahut acha h soft kpda h bahut silky typ ka"',
-          '5.0★ (Meera Sheik): "Super quality"',
-          '4.0★: "The pant is nice, fabric is soft and fitting is also good. It looks very classy in white."',
-        ],
-        negative: [
-          '4.0★ Critical Note: "It feels a little thin, that\'s why 4 stars, otherwise it\'s good for the price 👍"',
-        ],
-      },
-      {
-        title:
-          "Mens Relaxed Fit Track Pants for Workout Sports and Outdoor Activities",
-        price: 336,
-        rating: "4.4★",
-        counts: "8 Ratings, 7 Reviews (5★: 5, 4★: 1, 3★: 2, 2★: 0, 1★: 0)",
-        url: "https://www.meesho.com/mens-relaxed-fit-track-pants-for-workout-sports-and-outdoor-activities/p/ik5oto?ms=2",
-        positive: [
-          '5.0★ (Rudra Sha): "Really good baggy track pants. The fabric is super soft and comfortable. Worth the price"',
-          '5.0★ (Chintan Kothiya): "Absolute value for money! The material feels so rich and premium, perfect for hitting the gym"',
-        ],
-        negative: [
-          '3.0★ (Muhammed Mijlan): "Not bad" (no 1★ or 2★ complaints)',
-        ],
-      },
-    ],
-  },
-  {
-    name: "YuvaIN",
-    url: "https://www.meesho.com/YuvaIN?ms=2",
-    storeRating: "3.9★",
-    totalRatings: "981 Ratings",
-    followers: "18 Followers",
-    totalProducts: "60–70 Products",
-    statusNote:
-      "Highest review volume among the 3 stores. Main complaints are sizing confusion, fabric expectation mismatch, and occasional hole/defect.",
-    listings: [
-      {
-        title:
-          "Men's White Relaxed/Baggy Fit Track Pants | Loose Fit Sportswear Bottom (hyf46s)",
-        price: 344,
-        rating: "4.1★",
-        counts: "40 Ratings, 21 Reviews (5★: 23, 4★: 8, 3★: 3, 2★: 3, 1★: 3)",
-        url: "https://www.meesho.com/mens-white-relaxedbaggy-fit-track-pants-loose-fit-sportswear-bottom/p/hyf46s?ms=2",
-        positive: [
-          '5.0★ (Gourav Chandra): "Loved the item and really happy with the purchase."',
-          '5.0★: "Good quality 😘" / 4.0★ (Afroz Shikha): "Bahut achcha hai"',
-        ],
-        negative: [
-          '1.0★: "Boro onek" (Too big / oversized)',
-          '2.0★: "Bad fitness" / "Not nice"',
-          '5.0★ Warning (Gaurav): "The material is different and it\'s not for long time wear.."',
-        ],
-      },
-      {
-        title:
-          "Men’s Brown Wide Leg Fit Track Pant with Drawstring | Gym Workout, Travel & Casual Wear",
-        price: 338,
-        rating: "4.2★",
-        counts: "167 Ratings, 71 Reviews (5★: 97, 4★: 36, 3★: 15, 2★: 5, 1★: 14)",
-        url: "https://www.meesho.com/mens-brown-wide-leg-fit-track-pant-with-drawstring-gym-workout-travel-casual-wear/p/ft3ojx?ms=2",
-        positive: [
-          '5.0★ (Sayan Nath): "No bad report No problem this product comfortable and affordable price"',
-          '5.0★ (Anjali Ambekar): "Nice fabric and same colour as shown in picture"',
-          '5.0★ (Indhuja): "Superb quality and nice fitting"',
-        ],
-        negative: [
-          '2.0★ (Priyanka Singh): "There was a hole in it so I returned but nonetheless the quality was wonderful"',
-          '1.0★: "Poor fabric" / 2.0★: "Quality not good ..."',
-          '3.0★: "Size didnt match" / 4.0★: "kapda wo nhi aaya jo humne socha tha or size issue h"',
-        ],
-      },
-    ],
-  },
-  {
-    name: "yuva.in (yuvain96229)",
-    url: "https://www.meesho.com/yuvain96229?ms=2",
-    storeRating: "New Store",
-    totalRatings: "Too few ratings",
-    followers: "1 Follower",
-    totalProducts: "45 Products",
-    statusNote:
-      "Newly launched store (9 days old) selling white baggy/straight-leg track pants at ₹347–₹358.",
-    listings: [
-      {
-        title:
-          "Trendy Men's White Baggy Fit Track Pants | Relaxed Straight Leg Casual Joggers",
-        price: 347,
-        rating: "0★",
-        counts: "0 Ratings, 0 Reviews (Listed 14 Dec 2026)",
-        url: "https://www.meesho.com/trendy-mens-white-baggy-fit-track-pants-relaxed-straight-leg-casual-joggers/p/jvglch?ms=2",
-        positive: ["No customer reviews yet (brand new catalog)."],
-        negative: ["No negative reviews yet."],
-      },
-    ],
-  },
-];
+interface StoreReviewsPayload {
+  updatedAt: string;
+  storeStats: StoreStat[];
+  reviews: IndividualReview[];
+}
 
 export default function StoreReviewsPage() {
+  const [data, setData] = useState<StoreReviewsPayload | null>(null);
+  const [storeFilter, setStoreFilter] = useState("ALL");
+  const [starFilter, setStarFilter] = useState("ALL");
+  const [scraping, setScraping] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function loadReviews() {
+    const res = await fetch("/api/store-reviews", { cache: "no-store" });
+    if (res.ok) {
+      setData((await res.json()) as StoreReviewsPayload);
+    }
+  }
+
+  useEffect(() => {
+    loadReviews();
+  }, []);
+
+  async function handleFetchAllReviews() {
+    setScraping(true);
+    setMsg(
+      "Opening Chrome to collect individual reviews from vyaam.in, YuvaIN & yuva.in... Please wait 1-3 minutes."
+    );
+    try {
+      const res = await fetch("/api/store-reviews", { method: "POST" });
+      const payload = await res.json();
+      if (!res.ok) {
+        setMsg(payload.error || "Failed to scrape store reviews.");
+        return;
+      }
+      setData(payload as StoreReviewsPayload);
+      setMsg(
+        `Done! Collected ${payload.reviews?.length || 0} individual written reviews across the 3 stores.`
+      );
+    } catch {
+      setMsg("Error running review scraper.");
+    } finally {
+      setScraping(false);
+    }
+  }
+
+  const filteredReviews = useMemo(() => {
+    if (!data) return [];
+    return data.reviews.filter((r) => {
+      if (storeFilter !== "ALL" && r.store !== storeFilter) return false;
+      if (starFilter !== "ALL" && Math.floor(r.stars) !== Number(starFilter))
+        return false;
+      return true;
+    });
+  }, [data, storeFilter, starFilter]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-      {/* Header */}
       <header className="bg-slate-900 text-white rounded-2xl p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider bg-emerald-400 text-slate-950 px-2.5 py-0.5 rounded mb-2">
-            Same Product &bull; 3-Store Review Audit
+            1-by-1 Store Review Explorer
           </span>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Store className="w-6 h-6 text-emerald-400" />
-            vyaam.in vs YuvaIN vs yuva.in &mdash; Customer Reviews
+            vyaam.in &bull; YuvaIN &bull; yuva.in &mdash; All Reviews
           </h1>
           <p className="text-sm text-slate-300 mt-1">
-            Aapke same White Baggy / Side-Stripe Track Pant ke teeno stores ke
-            live Good (4★–5★) aur Bad (1★–2★) reviews.
+            Har store ke products ke ek-ek written customer reviews (5★ se 1★
+            tak filter ke saath).
           </p>
         </div>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold border border-slate-700 shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Market Tracker
-        </Link>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            onClick={handleFetchAllReviews}
+            disabled={scraping}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-sm font-semibold"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${scraping ? "animate-spin" : ""}`}
+            />
+            {scraping
+              ? "Collecting All Reviews..."
+              : "Fetch All Store Reviews (Chrome)"}
+          </button>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold border border-slate-700"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </Link>
+        </div>
       </header>
 
-      {/* Master Quality Summary for NestStylein */}
-      <section className="bg-blue-50 border border-blue-200 rounded-xl p-5 space-y-3">
-        <h2 className="text-base font-bold text-blue-950 flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-blue-700" />
-          NestStylein Ke Liye Key Takeaways (In Teeno Stores Ke Reviews Se)
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-800">
-          <div className="bg-white border border-blue-200 rounded-lg p-3 space-y-1">
-            <div className="font-bold text-emerald-800">
-              1. Customers Ko Kya Pasand Aa Raha Hai:
-            </div>
-            <ul className="list-disc pl-4 space-y-1">
-              <li>Soft, silky-feel fabric &amp; clean classy white look (₹330–₹344).</li>
-              <li>Relaxed baggy / wide-leg aesthetic drape over sneakers.</li>
-              <li>Comfortable elastic waistband + drawstring for gym &amp; daily wear.</li>
-            </ul>
-          </div>
-          <div className="bg-white border border-blue-200 rounded-lg p-3 space-y-1">
-            <div className="font-bold text-red-800">
-              2. Kin Cheezon Par 1★–2★ &amp; Returns Aa Rahe Hain (Aapko Avoid Karna Hai):
-            </div>
-            <ul className="list-disc pl-4 space-y-1">
-              <li>
-                <strong>&ldquo;Boro onek&rdquo; / Size issue:</strong> Regular buyers ko baggy fit zyada loose lagta hai &rarr; Size chart me inches + &ldquo;Relaxed Baggy Fit&rdquo; clearly likhein.
-              </li>
-              <li>
-                <strong>&ldquo;Fabric is a little thin&rdquo; / &ldquo;Kapda wo nahi aaya jo socha tha&rdquo;:</strong> Clearly likhein <em>&ldquo;Lightweight breathable Polyester sportswear knit&rdquo;</em> (cotton ka jhootha claim na karein).
-              </li>
-              <li>
-                <strong>&ldquo;There was a hole in it&rdquo;:</strong> Dispatch se pehle har piece ka seam/hole check zaroori hai.
-              </li>
-            </ul>
-          </div>
+      {msg && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm rounded-xl p-3 font-medium">
+          {msg}
         </div>
-      </section>
+      )}
 
-      {/* Store-by-Store Breakdown */}
-      <div className="space-y-6">
-        {STORE_AUDITS.map((store) => (
-          <section
-            key={store.name}
-            className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+      {/* Store Stats */}
+      {data && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {data.storeStats.map((s) => (
+            <div
+              key={s.store}
+              className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between"
+            >
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-slate-900">
-                    {store.name}
-                  </h2>
-                  <span className="text-xs font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">
-                    {store.storeRating} ({store.totalRatings})
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {store.followers} &bull; {store.totalProducts}
-                  </span>
+                <div className="font-bold text-slate-900">{s.store}</div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  {s.productsScanned} / {s.totalProductsFound} products scanned
                 </div>
-                <p className="text-xs text-slate-600 mt-1">{store.statusNote}</p>
+                <div className="text-xs font-semibold text-blue-700 mt-1">
+                  {s.reviewsCollected} written reviews loaded
+                </div>
               </div>
               <a
-                href={store.url}
+                href={s.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline shrink-0"
+                className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
               >
-                Open Store on Meesho <ExternalLink className="w-3.5 h-3.5" />
+                Store <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+          ))}
+        </div>
+      )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {store.listings.map((item) => (
-                <div
-                  key={item.url}
-                  className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-sm text-slate-900">
-                        {item.title}
-                      </h3>
-                      <span className="font-bold text-sm text-emerald-700 shrink-0">
-                        ₹{item.price}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1 flex items-center justify-between gap-2">
-                      <span>
-                        <strong>{item.rating}</strong> &bull; {item.counts}
-                      </span>
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 hover:underline inline-flex items-center gap-0.5 shrink-0"
-                      >
-                        Product <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs">
-                    <div className="font-bold text-emerald-900 flex items-center gap-1.5 mb-1">
-                      <ThumbsUp className="w-3.5 h-3.5" /> Good Reviews (4★–5★)
-                    </div>
-                    <ul className="list-disc pl-4 space-y-1 text-emerald-900">
-                      {item.positive.map((p, i) => (
-                        <li key={i}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs">
-                    <div className="font-bold text-red-900 flex items-center gap-1.5 mb-1">
-                      <ThumbsDown className="w-3.5 h-3.5" /> Bad / Critical
-                      Feedback (1★–3★)
-                    </div>
-                    <ul className="list-disc pl-4 space-y-1 text-red-900">
-                      {item.negative.map((n, i) => (
-                        <li key={i}>{n}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
+      {/* Note about Meesho Ratings vs Written Reviews */}
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs text-blue-950 flex items-start gap-2.5">
+        <ShieldAlert className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+        <div>
+          <strong>Note:</strong> Meesho par &ldquo;981 Ratings&rdquo; me se
+          zyadatar sirf star-clicks hote hain (bina likhe huye); jo customers
+          text likhte hain (written reviews), wahi har product ke page par
+          dikhayi dete hain. <strong>Fetch All Store Reviews (Chrome)</strong>{" "}
+          dabane par ye har store ke 25 products tak jaakar saare written
+          reviews ek-ek karke yahan load kar dega.
+        </div>
       </div>
 
-      <div className="bg-slate-900 text-slate-100 rounded-xl p-4 text-xs flex items-center gap-2">
-        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-        <span>
-          <strong>Price Note:</strong> Teeno stores ₹330–₹347 par sell kar rahe
-          hain. Aapka ₹170 ready cost + hidden charges (break-even ~₹300) ke
-          hisab se <strong>₹359–₹389</strong> par quality QC aur better photos
-          ke saath listing karna sabse safe aur profitable rahega.
-        </span>
+      {/* Filters */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-slate-600 uppercase">
+            Store:
+          </span>
+          {["ALL", "vyaam.in", "YuvaIN", "yuva.in"].map((st) => (
+            <button
+              key={st}
+              onClick={() => setStoreFilter(st)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                storeFilter === st
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-slate-600 uppercase">
+            Stars:
+          </span>
+          {["ALL", "5", "4", "3", "2", "1"].map((star) => (
+            <button
+              key={star}
+              onClick={() => setStarFilter(star)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                starFilter === star
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {star === "ALL" ? "All Stars" : `${star}★`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 1-by-1 Review List */}
+      <div className="space-y-3">
+        <div className="text-xs font-bold text-slate-500 uppercase">
+          Showing {filteredReviews.length} Individual Reviews
+        </div>
+        {filteredReviews.map((rev, idx) => (
+          <div
+            key={`${rev.store}-${idx}`}
+            className={`rounded-xl border p-4 bg-white space-y-2 ${
+              rev.stars <= 2
+                ? "border-red-200 bg-red-50/30"
+                : rev.stars === 3
+                ? "border-amber-200"
+                : "border-slate-200"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-xs font-bold px-2 py-0.5 rounded ${
+                    rev.stars >= 4
+                      ? "bg-emerald-100 text-emerald-800"
+                      : rev.stars === 3
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-red-100 text-red-800"
+                  }`}
+                >
+                  {rev.stars}★
+                </span>
+                <span className="text-xs font-bold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">
+                  {rev.store}
+                </span>
+                <span className="text-xs text-slate-500">{rev.reviewer}</span>
+              </div>
+              <a
+                href={rev.productUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
+              >
+                ₹{rev.price} &bull; {rev.productTitle.slice(0, 48)}...
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+            <p className="text-sm text-slate-900 font-medium">{rev.comment}</p>
+          </div>
+        ))}
       </div>
     </div>
   );
