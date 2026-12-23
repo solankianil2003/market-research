@@ -4,7 +4,7 @@ import puppeteer from "puppeteer-core";
 
 const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile-competitors");
 const OUTPUT_FILE = path.join(process.cwd(), "data", "competitor-reviews.json");
-const MAX_STORES = Number(process.env.MAX_STORES || 15);
+const MAX_STORES = Number(process.env.MAX_STORES || 6);
 
 const KEYWORDS = [
   "baggy track pants for men",
@@ -147,7 +147,17 @@ async function scrapeRandomCompetitorReviews() {
           waitUntil: "domcontentloaded",
           timeout: 25000,
         });
-        await new Promise((r) => setTimeout(r, 2200));
+        await new Promise((r) => setTimeout(r, 3000));
+
+        const isRateLimited = await page.evaluate(() =>
+          /access denied|edgesuite\.net/i.test(document.body.innerText || "")
+        );
+        if (isRateLimited) {
+          page.off("request", reqListener);
+          console.warn("Meesho returned Access Denied (rate limit). Stopping scan cleanly.");
+          break;
+        }
+
         await page.evaluate(() => window.scrollBy(0, 900));
         await new Promise((r) => setTimeout(r, 900));
 
