@@ -82,6 +82,8 @@ export default function TrackerDashboard({
   const [listingPrice, setListingPrice] = useState("389");
   const [historyFilterId, setHistoryFilterId] = useState("ALL");
   const [copiedListing, setCopiedListing] = useState(false);
+  const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
+  const [appOrigin, setAppOrigin] = useState("http://localhost:3000");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   async function fetchState() {
@@ -95,6 +97,9 @@ export default function TrackerDashboard({
   }
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      setAppOrigin(window.location.origin);
+    }
     fetchState();
   }, []);
 
@@ -310,6 +315,16 @@ ${description}`;
     setTimeout(() => setCopiedListing(false), 2500);
   }
 
+  const bookmarkletCode = useMemo(() => {
+    return `javascript:(function(){try{var u=location.href;if(!u.includes('meesho.com/')){alert('Open a Meesho product page first!');return;}var h1=document.querySelector('h1');var title=h1?h1.innerText.trim():document.title;var bodyText=document.body.innerText;var pMatch=bodyText.match(/₹\\s*([0-9,]+)/);var rMatch=bodyText.match(/([0-9]\\.[0-9])\\s*★|([0-9]\\.[0-9])\\s*\\n/);var rcMatch=bodyText.match(/([0-9,]+)\\s*Ratings/i);var rvMatch=bodyText.match(/([0-9,]+)\\s*Reviews/i);var payload={url:u,title:title,price:pMatch?Number(pMatch[1].replace(/,/g,'')):0,rating:rMatch?Number(rMatch[1]||rMatch[2]):0,ratingCount:rcMatch?Number(rcMatch[1].replace(/,/g,'')):0,reviewCount:rvMatch?Number(rvMatch[1].replace(/,/g,'')):0};fetch('${appOrigin}/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){return r.json()}).then(function(d){alert(d.ok?'Synced live to NestStylein Tracker! Price: ₹'+d.product.price:'Sync error: '+(d.error||'Unknown'));}).catch(function(e){alert('Sync failed: '+e.message);});}catch(e){alert('Error: '+e.message);}})();`;
+  }, [appOrigin]);
+
+  async function handleCopyBookmarklet() {
+    await navigator.clipboard.writeText(bookmarkletCode);
+    setCopiedBookmarklet(true);
+    setTimeout(() => setCopiedBookmarklet(false), 2500);
+  }
+
   const filteredHistory = useMemo(() => {
     const records = state?.historyRecords || [];
     if (historyFilterId === "ALL") return records.slice(0, 40);
@@ -353,19 +368,47 @@ ${description}`;
         </div>
       </header>
 
-      {/* Honest Data Transparency Notice */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 flex items-start gap-3">
-        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-        <div>
-          <strong>Data Transparency (No Fake Numbers):</strong> Meesho does not
-          publicly expose internal daily search-volume numbers or private
-          seller costs. This dashboard tracks{" "}
-          <strong>real Google India customer autocomplete suggestions</strong>,{" "}
-          <strong>competitor title keyword usage</strong>,{" "}
-          <strong>live Meesho price &amp; rating-count velocity</strong> (where
-          not bot-blocked), and{" "}
-          <strong>calculated net profit</strong> from your actual COGS +
-          Meesho shipping/GST/RTO math.
+      {/* Honest Data Transparency Notice + Personal Browser Sync */}
+      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 space-y-2.5">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong>Why Server Scan Shows &ldquo;blocked&rdquo; on Meesho (HTTP 403):</strong>{" "}
+            Meesho blocks automated server-side <code>fetch</code> calls with
+            HTTP 403. Google India Keywords always update live without blocks,
+            and for <strong>100% Live Unblocked Meesho Product Data</strong>,
+            use your own Chrome browser via the 1-Click Sync below!
+          </div>
+        </div>
+        <div className="bg-white border border-amber-300 rounded-lg p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-slate-900 text-sm">
+              1-Click Personal Chrome Sync (Zero Blocks)
+            </div>
+            <div className="text-xs text-slate-600 mt-0.5">
+              Is button ko Chrome Bookmarks bar me drag karein (ya copy karke
+              bookmark URL me paste karein). Phir Meesho par koi bhi product
+              khol kar uspe click karein &mdash; live Price, Rating &amp;
+              Reviews seedha yahan <code>live</code> status ke saath save ho
+              jayenge!
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={bookmarkletCode}
+              onClick={(e) => e.preventDefault()}
+              draggable
+              className="px-3 py-2 rounded-lg bg-slate-900 text-white font-semibold text-xs cursor-grab"
+            >
+              Sync to NestStylein
+            </a>
+            <button
+              onClick={handleCopyBookmarklet}
+              className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs"
+            >
+              {copiedBookmarklet ? "Copied!" : "Copy Bookmarklet"}
+            </button>
+          </div>
         </div>
       </div>
 
