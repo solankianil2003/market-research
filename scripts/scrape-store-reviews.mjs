@@ -106,27 +106,44 @@ async function scrapeAllStoreAccountReviews() {
 
       await new Promise((r) => setTimeout(r, 2000));
 
-      // Keep clicking "VIEW MORE" inside the seller drawer until all reviews are loaded
+      // Keep clicking "VIEW MORE" inside the seller drawer until no new reviews load
       let clicks = 0;
-      while (clicks < 60) {
-        const clickedMore = await page.evaluate(() => {
-          const btns = Array.from(document.querySelectorAll("button, span, div"));
-          const viewMore = btns.find((el) =>
-            /^VIEW MORE/i.test((el.innerText || "").trim())
-          );
+      let prevLen = 0;
+      let staleCount = 0;
+      while (clicks < 120) {
+        const res = await page.evaluate(() => {
+          // Reverse so we click the innermost button/span, NOT an outer wrapper div
+          const els = Array.from(
+            document.querySelectorAll("button, span, div, a")
+          ).reverse();
+          const viewMore = els.find((el) => {
+            const txt = (el.innerText || "").trim();
+            return /^VIEW MORE$/i.test(txt) || /^VIEW MORE\s*[\^v]?$/i.test(txt);
+          });
+          const len = (document.body.innerText || "").length;
           if (viewMore) {
             viewMore.scrollIntoView({ behavior: "instant", block: "center" });
             viewMore.click();
-            return true;
+            return { clicked: true, len };
           }
-          return false;
+          return { clicked: false, len };
         });
-        if (!clickedMore) break;
-        clicks += 1;
-        if (clicks % 5 === 0) {
-          console.log(`  Clicked VIEW MORE ${clicks} times for ${store.name}...`);
+        if (!res.clicked) break;
+        if (res.len === prevLen) {
+          staleCount += 1;
+          if (staleCount >= 4) {
+            console.log(`  No more new reviews loading for ${store.name} (stopping after ${clicks} clicks).`);
+            break;
+          }
+        } else {
+          staleCount = 0;
+          prevLen = res.len;
         }
-        await new Promise((r) => setTimeout(r, 1200));
+        clicks += 1;
+        if (clicks % 10 === 0) {
+          console.log(`  Clicked VIEW MORE ${clicks} times for ${store.name} (text len: ${res.len})...`);
+        }
+        await new Promise((r) => setTimeout(r, 1100));
       }
 
       // Extract all reviews from the open seller drawer
