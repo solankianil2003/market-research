@@ -6,11 +6,15 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "browser:login": "node scripts/meesho-browser.mjs --login",
+    "browser:scan": "node scripts/meesho-browser.mjs --scan",
+    "browser:watch": "node scripts/meesho-browser.mjs --watch"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "next": "^15.1.3",
+    "puppeteer-core": "^26.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

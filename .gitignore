@@ -23,8 +23,9 @@ yarn-error.log*
 # env files
 .env*
 
-# local runtime data
+# local runtime data & browser profile
 /data/
+/.chrome-profile/
 
 # vercel
 .vercel
