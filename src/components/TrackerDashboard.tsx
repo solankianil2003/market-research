@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  AlertTriangle,
   CheckCircle2,
   ClipboardCopy,
   Clock,
@@ -368,29 +367,19 @@ ${description}`;
         </div>
       </header>
 
-      {/* Honest Data Transparency Notice + Personal Browser Sync */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 space-y-2.5">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <strong>Why Server Scan Shows &ldquo;blocked&rdquo; on Meesho (HTTP 403):</strong>{" "}
-            Meesho blocks automated server-side <code>fetch</code> calls with
-            HTTP 403. Google India Keywords always update live without blocks,
-            and for <strong>100% Live Unblocked Meesho Product Data</strong>,
-            use your own Chrome browser via the 1-Click Sync below!
-          </div>
-        </div>
-        <div className="bg-white border border-amber-300 rounded-lg p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* Personal Chrome Live Sync Bar */}
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs text-slate-700">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <div className="font-bold text-slate-900 text-sm">
-              1-Click Personal Chrome Sync (Zero Blocks)
+              1-Click Personal Chrome Sync (Live Meesho Data)
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
-              Is button ko Chrome Bookmarks bar me drag karein (ya copy karke
-              bookmark URL me paste karein). Phir Meesho par koi bhi product
-              khol kar uspe click karein &mdash; live Price, Rating &amp;
-              Reviews seedha yahan <code>live</code> status ke saath save ho
-              jayenge!
+              Google India keywords har scan me automatically live update hote
+              hain. Meesho product prices &amp; ratings ko apne Chrome browser
+              se live sync karne ke liye{" "}
+              <strong>Sync to NestStylein</strong> button ko Bookmarks bar me
+              drag karein aur kisi bhi Meesho product page par click karein.
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -404,7 +393,7 @@ ${description}`;
             </a>
             <button
               onClick={handleCopyBookmarklet}
-              className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs"
+              className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs"
             >
               {copiedBookmarklet ? "Copied!" : "Copy Bookmarklet"}
             </button>
