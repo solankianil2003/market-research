@@ -294,14 +294,55 @@ async function scrapeRandomCompetitorReviews() {
   }
 
   if (competitors.length > 0) {
+    const nowIso = new Date().toISOString();
+    const scanDate = new Date(nowIso).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+
+    let prevCompetitors = [];
+    let prevReviews = [];
+    try {
+      if (fs.existsSync(OUTPUT_FILE)) {
+        const old = JSON.parse(fs.readFileSync(OUTPUT_FILE, "utf-8"));
+        prevCompetitors = Array.isArray(old.competitors) ? old.competitors : [];
+        prevReviews = Array.isArray(old.reviews) ? old.reviews : [];
+      }
+    } catch {
+      // ignore corrupt previous file
+    }
+
+    const compMap = new Map();
+    for (const c of prevCompetitors) {
+      if (c.supplierId) compMap.set(c.supplierId, c);
+    }
+    for (const c of competitors) {
+      compMap.set(c.supplierId, { ...c, scanDate });
+    }
+
+    const revMap = new Map();
+    for (const r of prevReviews) {
+      const k = r.reviewId ? String(r.reviewId) : `${r.seller}-${r.comment}`;
+      revMap.set(k, r);
+    }
+    for (const r of allReviews) {
+      const k = r.reviewId ? String(r.reviewId) : `${r.seller}-${r.comment}`;
+      revMap.set(k, { ...r, scanDate });
+    }
+
+    const mergedCompetitors = Array.from(compMap.values());
+    const mergedReviews = Array.from(revMap.values());
+
     const output = {
-      updatedAt: new Date().toISOString(),
-      competitors,
-      reviews: allReviews,
+      updatedAt: nowIso,
+      competitors: mergedCompetitors,
+      reviews: mergedReviews,
     };
     fs.writeFileSync(OUTPUT_FILE, JSON.stringify(output, null, 2), "utf-8");
     console.log(
-      `\nSaved ${competitors.length} random competitors & ${allReviews.length} reviews to ${OUTPUT_FILE}`
+      `\nMerged & saved ${mergedCompetitors.length} total competitors & ${mergedReviews.length} total reviews (date: ${scanDate}) to ${OUTPUT_FILE}`
     );
   } else {
     console.warn("\nNo competitors collected — keeping previous data intact.");

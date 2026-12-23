@@ -217,14 +217,35 @@ async function scrapeViaReviewSummaryApi() {
     await browser.close();
   }
 
+  let prevReviews = [];
+  try {
+    if (fs.existsSync(OUTPUT_FILE)) {
+      const old = JSON.parse(fs.readFileSync(OUTPUT_FILE, "utf-8"));
+      prevReviews = Array.isArray(old.reviews) ? old.reviews : [];
+    }
+  } catch {
+    // ignore
+  }
+
+  const revMap = new Map();
+  for (const r of prevReviews) {
+    const k = r.reviewId ? String(r.reviewId) : `${r.store}-${r.reviewer}-${r.comment}`;
+    revMap.set(k, r);
+  }
+  for (const r of allReviews) {
+    const k = r.reviewId ? String(r.reviewId) : `${r.store}-${r.reviewer}-${r.comment}`;
+    revMap.set(k, r);
+  }
+  const mergedReviews = Array.from(revMap.values());
+
   const output = {
     updatedAt: new Date().toISOString(),
     storeStats,
-    reviews: allReviews,
+    reviews: mergedReviews,
   };
   fs.writeFileSync(OUTPUT_FILE, JSON.stringify(output, null, 2), "utf-8");
   console.log(
-    `\nSaved ${allReviews.length} total reviews via review_summary API to ${OUTPUT_FILE}`
+    `\nMerged & saved ${mergedReviews.length} total reviews via review_summary API to ${OUTPUT_FILE}`
   );
 }
 

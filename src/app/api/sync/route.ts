@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
     state.historyRecords = [
       ...newSnapshots,
       ...(state.historyRecords || []),
-    ].slice(0, 500);
+    ].slice(0, 2000);
     state.logs = [
       {
         timestamp: now,
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
         summary: `Browser worker synced ${syncedProducts.length} live Meesho listings across market search.`,
       },
       ...state.logs,
-    ].slice(0, 50);
+    ].slice(0, 200);
     state.lastRunAt = now;
 
     await saveState(state);
