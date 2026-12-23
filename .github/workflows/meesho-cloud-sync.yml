@@ -1,0 +1,30 @@
+name: Meesho Cloud Market Sync
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-meesho:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run headless Meesho market scan to Vercel
+        env:
+          TRACKER_URL: https://market-research-xi-two.vercel.app
+          MAX_PRODUCTS: "100"
+          HEADLESS: "true"
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/meesho-browser.mjs --scan

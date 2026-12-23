@@ -8,6 +8,9 @@ const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile");
 
 function findBrowserExecutable() {
   const candidates = [
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
@@ -23,13 +26,14 @@ function findBrowserExecutable() {
 
 async function launchDedicatedBrowser() {
   const executablePath = process.env.CHROME_PATH || findBrowserExecutable();
+  const isHeadless = process.env.HEADLESS === "true";
   fs.mkdirSync(PROFILE_DIR, { recursive: true });
   return puppeteer.launch({
     executablePath,
     userDataDir: PROFILE_DIR,
-    headless: false,
+    headless: isHeadless ? true : false,
     defaultViewport: { width: 1366, height: 900 },
-    args: ["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-blink-features=AutomationControlled"],
   });
 }
 
