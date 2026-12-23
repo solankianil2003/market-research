@@ -5,7 +5,6 @@ import puppeteer from "puppeteer-core";
 const PROFILE_DIR = path.join(process.cwd(), ".chrome-profile");
 const OUTPUT_FILE = path.join(process.cwd(), "data", "store-reviews.json");
 
-// 1 representative product URL per store (clicking Sold By -> Ratings opens the ENTIRE store's reviews!)
 const STORE_ENTRY_PRODUCTS = [
   {
     name: "vyaam.in",
@@ -42,7 +41,7 @@ function findBrowserExecutable() {
   throw new Error("Chrome/Edge not found.");
 }
 
-async function scrapeAllStoreAccountReviews() {
+async function scrapeViaReviewSummaryApi() {
   fs.mkdirSync(PROFILE_DIR, { recursive: true });
   fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
 
@@ -61,20 +60,35 @@ async function scrapeAllStoreAccountReviews() {
     const page = await browser.newPage();
 
     for (const store of STORE_ENTRY_PRODUCTS) {
-      console.log(`\nOpening ${store.name} via ${store.productUrl} ...`);
+      console.log(`\nOpening ${store.name} (${store.productUrl}) ...`);
+
+      let capturedSupplierId = null;
+      const reqListener = (req) => {
+        if (req.url().includes("/api/v1/meri-shop/review_summary")) {
+          try {
+            const postData = JSON.parse(req.postData() || "{}");
+            if (postData.supplier_id) {
+              capturedSupplierId = postData.supplier_id;
+            }
+          } catch {
+            // ignore
+          }
+        }
+      };
+      page.on("request", reqListener);
+
       await page.goto(store.productUrl, {
         waitUntil: "domcontentloaded",
         timeout: 30000,
       });
       await new Promise((r) => setTimeout(r, 3000));
-
-      // Scroll down to "Sold By" section and click the "<N> Ratings" element
       await page.evaluate(() => window.scrollBy(0, 900));
       await new Promise((r) => setTimeout(r, 1000));
 
       const clickedDrawer = await page.evaluate(() => {
-        const allEls = Array.from(document.querySelectorAll("span, div, p, a, button"));
-        // Find the Sold By section first
+        const allEls = Array.from(
+          document.querySelectorAll("span, div, p, a, button")
+        );
         const soldByEl = allEls.find((el) =>
           /^Sold By$/i.test((el.innerText || "").trim())
         );
@@ -92,111 +106,111 @@ async function scrapeAllStoreAccountReviews() {
         return false;
       });
 
-      if (!clickedDrawer) {
-        console.log(`  No clickable Seller Ratings drawer found for ${store.name} (0 reviews).`);
+      if (clickedDrawer) {
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      page.off("request", reqListener);
+
+      if (!capturedSupplierId) {
+        console.log(`  No supplier_id captured for ${store.name} (0 reviews).`);
         storeStats.push({
           store: store.name,
           url: store.storeUrl,
-          productsScanned: 1,
-          totalProductsFound: 45,
+          supplierId: null,
+          ratingCount: 0,
+          reviewCount: 0,
+          ratingCountMap: {},
           reviewsCollected: 0,
         });
         continue;
       }
 
-      await new Promise((r) => setTimeout(r, 2000));
+      console.log(`  Captured supplier_id="${capturedSupplierId}". Paginating review_summary API...`);
 
-      // Keep clicking "VIEW MORE" inside the seller drawer until no new reviews load
-      let clicks = 0;
-      let prevLen = 0;
-      let staleCount = 0;
-      while (clicks < 120) {
-        const res = await page.evaluate(() => {
-          // Reverse so we click the innermost button/span, NOT an outer wrapper div
-          const els = Array.from(
-            document.querySelectorAll("button, span, div, a")
-          ).reverse();
-          const viewMore = els.find((el) => {
-            const txt = (el.innerText || "").trim();
-            return /^VIEW MORE$/i.test(txt) || /^VIEW MORE\s*[\^v]?$/i.test(txt);
-          });
-          const len = (document.body.innerText || "").length;
-          if (viewMore) {
-            viewMore.scrollIntoView({ behavior: "instant", block: "center" });
-            viewMore.click();
-            return { clicked: true, len };
+      // Paginate directly inside browser context using cursor + limit=50
+      const apiResult = await page.evaluate(async (supplierId) => {
+        let cursor = "";
+        let pageCount = 0;
+        const collected = [];
+        let ratingCount = 0;
+        let reviewCount = 0;
+        let ratingCountMap = {};
+        const seenIds = new Set();
+
+        while (pageCount < 30) {
+          pageCount += 1;
+          const res = await fetch(
+            "https://www.meesho.com/api/v1/meri-shop/review_summary",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                supplier_id: supplierId,
+                limit: 50,
+                type: "all",
+                cursor,
+              }),
+            }
+          );
+          if (!res.ok) break;
+          const json = await res.json();
+          const data = json.data || {};
+          if (data.rating_count) ratingCount = data.rating_count;
+          if (data.review_count) reviewCount = data.review_count;
+          if (data.rating_count_map) ratingCountMap = data.rating_count_map;
+
+          const batch = Array.isArray(data.reviews) ? data.reviews : [];
+          if (batch.length === 0) break;
+
+          let added = 0;
+          for (const r of batch) {
+            if (!seenIds.has(r.review_id)) {
+              seenIds.add(r.review_id);
+              collected.push(r);
+              added += 1;
+            }
           }
-          return { clicked: false, len };
-        });
-        if (!res.clicked) break;
-        if (res.len === prevLen) {
-          staleCount += 1;
-          if (staleCount >= 4) {
-            console.log(`  No more new reviews loading for ${store.name} (stopping after ${clicks} clicks).`);
-            break;
-          }
-        } else {
-          staleCount = 0;
-          prevLen = res.len;
+
+          if (!json.cursor || json.cursor === cursor || added === 0) break;
+          cursor = json.cursor;
+          await new Promise((r) => setTimeout(r, 300));
         }
-        clicks += 1;
-        if (clicks % 10 === 0) {
-          console.log(`  Clicked VIEW MORE ${clicks} times for ${store.name} (text len: ${res.len})...`);
-        }
-        await new Promise((r) => setTimeout(r, 1100));
-      }
+        return { ratingCount, reviewCount, ratingCountMap, collected };
+      }, capturedSupplierId);
 
-      // Extract all reviews from the open seller drawer
-      const drawerReviews = await page.evaluate(() => {
-        const text = document.body.innerText || "";
-        const lines = text
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean);
+      console.log(
+        `  ${store.name}: ${apiResult.collected.length} reviews fetched (Meesho reports ${apiResult.ratingCount} ratings, ${apiResult.reviewCount} reviews).`
+      );
 
-        const reviews = [];
-        for (let i = 0; i < lines.length; i++) {
-          // Match rating pill like "5.0★" or "4.0★" followed by "Posted on ..."
-          const starMatch = lines[i].match(/^([1-5]\.0)\s*★?$/);
-          if (starMatch && i + 1 < lines.length && /Posted on/i.test(lines[i + 1])) {
-            const stars = Number(starMatch[1]);
-            const reviewer = i > 0 ? lines[i - 1] : "Meesho User";
-            const postedLine = lines[i + 1].replace(/^•\s*/, "").trim();
-            const nextLine = lines[i + 2] || "";
-            const comment =
-              /^Helpful\s*\(/i.test(nextLine) || /^[1-5]\.0\s*★?$/.test(nextLine)
-                ? "(Star rating only — no written text)"
-                : nextLine;
-
-            reviews.push({
-              stars,
-              reviewer: `${reviewer} (${postedLine})`,
-              comment,
-            });
-          }
-        }
-        return reviews;
-      });
-
-      console.log(`  Extracted ${drawerReviews.length} total account reviews for ${store.name}!`);
-      for (const rev of drawerReviews) {
+      for (const r of apiResult.collected) {
         allReviews.push({
+          reviewId: r.review_id,
           store: store.name,
-          productTitle: `${store.name} Store Account Review`,
-          productUrl: store.storeUrl,
+          supplierId: capturedSupplierId,
+          productId: r.product_id,
+          productTitle: r.product_name || `${store.name} Product`,
+          productUrl: r.product_id
+            ? `https://www.meesho.com/p/${r.product_id}`
+            : store.storeUrl,
           price: 338,
-          stars: rev.stars,
-          reviewer: rev.reviewer,
-          comment: rev.comment,
+          stars: Number(r.rating) || 0,
+          reviewer: `${r.reviewer_name || "Meesho User"} (${
+            (r.created || "").split(" ")[0] || ""
+          })`,
+          comment:
+            (r.comments || "").trim() || "(Star rating only — no written text)",
+          hasImages: Array.isArray(r.images) && r.images.length > 0,
         });
       }
 
       storeStats.push({
         store: store.name,
         url: store.storeUrl,
-        productsScanned: 1,
-        totalProductsFound: store.name === "YuvaIN" ? 70 : 59,
-        reviewsCollected: drawerReviews.length,
+        supplierId: capturedSupplierId,
+        ratingCount: apiResult.ratingCount,
+        reviewCount: apiResult.reviewCount,
+        ratingCountMap: apiResult.ratingCountMap,
+        reviewsCollected: apiResult.collected.length,
       });
     }
   } finally {
@@ -209,10 +223,12 @@ async function scrapeAllStoreAccountReviews() {
     reviews: allReviews,
   };
   fs.writeFileSync(OUTPUT_FILE, JSON.stringify(output, null, 2), "utf-8");
-  console.log(`\nSaved ${allReviews.length} total store reviews to ${OUTPUT_FILE}`);
+  console.log(
+    `\nSaved ${allReviews.length} total reviews via review_summary API to ${OUTPUT_FILE}`
+  );
 }
 
-scrapeAllStoreAccountReviews().catch((e) => {
+scrapeViaReviewSummaryApi().catch((e) => {
   console.error(e);
   process.exit(1);
 });
